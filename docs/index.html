@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tải ứng dụng Sổ May</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #FAF8F2;
+      color: #212923;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+    .card {
+      background: #FFFEFA;
+      border: 1px solid #DBDCD2;
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 18px;
+    }
+    h1 {
+      font-size: 30px;
+      margin: 0 0 6px;
+      color: #285747;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      text-align: center;
+      background: #285747;
+      color: #FFFFFF;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 18px;
+      padding: 15px 18px;
+      border-radius: 10px;
+      margin-top: 16px;
+    }
+    .meta {
+      color: #505B52;
+      font-size: 15px;
+      margin: 8px 0 0;
+    }
+    ol {
+      padding-left: 20px;
+      margin: 10px 0 0;
+    }
+    li + li { margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sổ May</h1>
+    <p class="meta">Ứng dụng ghi chép sổ may gia công trên điện thoại Android.</p>
+
+    <div class="card">
+      <strong>Cài đặt lần đầu</strong>
+      <p class="meta" id="version-info">Bản phát hành mới nhất (file APK ký chính thức).</p>
+      <a class="btn" id="download-btn" href="https://github.com/IMizuto/SoMay/releases/latest/download/SoMay.apk">
+        Tải Sổ May cho Android
+      </a>
+      <p class="meta" id="notes"></p>
+    </div>
+
+    <div class="card">
+      <strong>Hướng dẫn cài 3 bước</strong>
+      <ol>
+        <li>Bấm nút <strong>Tải Sổ May cho Android</strong> ở trên và chờ tải xong.</li>
+        <li>Mở tệp <code>SoMay.apk</code> vừa tải, nếu máy hỏi quyền thì chọn <strong>Cho phép cài từ nguồn này</strong>.</li>
+        <li>Bấm <strong>Cài đặt</strong>. Từ các lần sau chỉ cần vào mục <strong>Sao lưu &amp; Cập nhật</strong> ngay trong ứng dụng để tự nâng cấp, dữ liệu và ảnh được giữ nguyên 100%.</li>
+      </ol>
+    </div>
+  </main>
+
+  <script>
+    fetch("https://github.com/IMizuto/SoMay/releases/latest/download/version.json")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        document.getElementById("version-info").textContent =
+          "Phiên bản mới nhất: " + data.versionName + " (mã " + data.versionCode + ")";
+        if (data.apkUrl) document.getElementById("download-btn").href = data.apkUrl;
+        if (data.notes) document.getElementById("notes").textContent = data.notes;
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>
