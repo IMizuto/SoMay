@@ -13,7 +13,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -236,7 +238,6 @@ private enum class Section(val label: String, val icon: ImageVector) {
     Day("Ghi may", Icons.Default.Edit),
     Return("Trả hàng", Icons.AutoMirrored.Filled.Send),
     Month("Tổng tháng", Icons.Default.DateRange),
-    History("Lịch sử", Icons.AutoMirrored.Filled.List),
 }
 
 @Composable
@@ -270,7 +271,8 @@ private fun SoMay(model: BookViewModel = viewModel()) {
         page = when (page) {
             "receipt" -> receiptBack
             "receipt-edit" -> if (receiptId == 0L) "main" else "receipt"
-            "history-edit" -> "main"
+            "history-edit" -> "history"
+            "history" -> "main"
             else -> "main"
         }
     }
@@ -310,13 +312,36 @@ private fun SoMay(model: BookViewModel = viewModel()) {
                         )
                         Spacer(Modifier.width(10.dp))
                     }
-                    Text("Sổ May", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        if (page == "history") "Lịch sử" else "Sổ May",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (page == "main") {
-                        TextButton(onClick = { page = "backup" }) {
+                        TextButton(onClick = { if (!model.busy) page = "backup" }) {
                             Text(
                                 if (model.availableUpdate != null) "Có bản mới" else "Sao lưu",
                                 color = if (model.availableUpdate != null) UrgentInk else Green,
                             )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = SurfaceWhite,
+                            border = BorderStroke(1.dp, Rule),
+                            shadowElevation = 2.dp,
+                        ) {
+                            IconButton(
+                                onClick = { if (!model.busy) page = "history" },
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.List,
+                                    contentDescription = "Lịch sử",
+                                    tint = Green,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -324,23 +349,50 @@ private fun SoMay(model: BookViewModel = viewModel()) {
         },
         bottomBar = {
             if (page == "main") {
-                NavigationBar(containerColor = SurfaceWhite, tonalElevation = 0.dp) {
-                    for (tab in Section.entries) {
-                        NavigationBarItem(
-                            selected = section == tab,
-                            onClick = { if (!model.busy) section = tab },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = {
-                                Text(
-                                    tab.label,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontWeight = if (section == tab) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(indicatorColor = Green, selectedIconColor = SurfaceWhite, selectedTextColor = Green),
-                        )
+                Surface(
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, Rule),
+                    shadowElevation = 10.dp,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (tab in Section.entries) {
+                            val selected = section == tab
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) Green else androidx.compose.ui.graphics.Color.Transparent,
+                                shadowElevation = if (selected) 3.dp else 0.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { if (!model.busy) section = tab },
+                            ) {
+                                Column(
+                                    Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Icon(
+                                        tab.icon,
+                                        contentDescription = null,
+                                        tint = if (selected) SurfaceWhite else SecondaryInk,
+                                        modifier = Modifier.size(21.dp),
+                                    )
+                                    Text(
+                                        tab.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) SurfaceWhite else SecondaryInk,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -361,32 +413,44 @@ private fun SoMay(model: BookViewModel = viewModel()) {
             } else {
                 when (page) {
                     "main" -> Column {
-                        if(section==Section.Month || section==Section.History) {
-                            PeriodBar("Tháng trước","Tháng sau",{ monthValue=month.minusMonths(1).toString() },{ monthValue=month.plusMonths(1).toString() },month<YearMonth.now()) {
-                                TextButton(onClick={pickDate(context,month.atDay(1).toEpochDay()){monthValue=YearMonth.from(LocalDate.ofEpochDay(it)).toString()}}){Text("Tháng "+month.monthValue+"/"+month.year)}
-                            }
-                        } else PeriodBar("Ngày trước","Ngày sau",{day--},{day++},day<LocalDate.now().toEpochDay()){DateButton(day,{day=it},"Ngày")}
-                        Row(Modifier.fillMaxWidth()) {
-                            listOf(false,true).forEach { customer ->
-                                val active=client==customer
-                                Surface(color=if(active) Green else SurfaceWhite, modifier=Modifier.weight(1f)) {
-                                    Tab(selected=active,onClick={client=customer},selectedContentColor=SurfaceWhite,unselectedContentColor=SecondaryInk,
-                                        text={ Text(if(customer) "Hàng khách" else "Hàng cửa hàng", fontWeight=if(active) FontWeight.Bold else FontWeight.Normal) })
+                        if (section == Section.Month) {
+                            PeriodBar("Tháng trước", "Tháng sau", { monthValue = month.minusMonths(1).toString() }, { monthValue = month.plusMonths(1).toString() }, month < YearMonth.now()) {
+                                TextButton(onClick = { pickDate(context, month.atDay(1).toEpochDay()) { monthValue = YearMonth.from(LocalDate.ofEpochDay(it)).toString() } }) {
+                                    Text("Tháng " + month.monthValue + "/" + month.year)
                                 }
                             }
+                        } else {
+                            PeriodBar("Ngày trước", "Ngày sau", { day-- }, { day++ }, day < LocalDate.now().toEpochDay()) {
+                                DateButton(day, { day = it }, "Ngày")
+                            }
                         }
-                        val scoped=remember(current,client){current.forSource(client)}
-                        key(client,section,day,monthValue) {
-                            if(section==Section.Receipts) ReceiptsScreen(scoped, day = day, onNew={receiptId=0;page="receipt-edit"}, onReceipt=::showReceipt)
-                            else if(section==Section.History) HistoryScreen(scoped, month, model, onReceipt=::showReceipt, onEdit={ rowKey ->
+                        SourceSwitcher(client = client, onSelect = { client = it })
+                        val scoped = remember(current, client) { current.forSource(client) }
+                        key(client, section, day, monthValue) {
+                            if (section == Section.Receipts) {
+                                ReceiptsScreen(scoped, day = day, onNew = { receiptId = 0; page = "receipt-edit" }, onReceipt = ::showReceipt)
+                            } else {
+                                LedgerScreen(scoped, section.label, client, day, month, model, ::showReceipt, onExport = {
+                                    csvMonth = monthValue
+                                    csvClient = client
+                                    saveCsv.launch("so-may-" + (if (client) "khach" else "cua-hang") + "-" + month + ".csv")
+                                })
+                            }
+                        }
+                    }
+                    "history" -> Column {
+                        PeriodBar("Tháng trước", "Tháng sau", { monthValue = month.minusMonths(1).toString() }, { monthValue = month.plusMonths(1).toString() }, month < YearMonth.now()) {
+                            TextButton(onClick = { pickDate(context, month.atDay(1).toEpochDay()) { monthValue = YearMonth.from(LocalDate.ofEpochDay(it)).toString() } }) {
+                                Text("Tháng " + month.monthValue + "/" + month.year)
+                            }
+                        }
+                        SourceSwitcher(client = client, onSelect = { client = it })
+                        val scoped = remember(current, client) { current.forSource(client) }
+                        key(client, monthValue) {
+                            HistoryScreen(scoped, month, model, onReceipt = ::showReceipt, onEdit = { rowKey ->
                                 historyEditKey = rowKey
                                 historyEditClient = client
                                 page = "history-edit"
-                            })
-                            else LedgerScreen(scoped,section.label,client,day,month,model,::showReceipt,onExport={
-                                csvMonth=monthValue
-                                csvClient=client
-                                saveCsv.launch("so-may-"+(if(client)"khach" else "cua-hang")+"-"+month+".csv")
                             })
                         }
                     }
@@ -456,6 +520,45 @@ private fun SoMay(model: BookViewModel = viewModel()) {
             onCancel = model::cancelRestore,
             enabled = !model.busy,
         )
+    }
+}
+
+@Composable
+private fun SourceSwitcher(client: Boolean, onSelect: (Boolean) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = SurfaceWhite,
+        border = BorderStroke(1.dp, Rule),
+        shadowElevation = 3.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(false, true).forEach { customer ->
+                val active = client == customer
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (active) Green else androidx.compose.ui.graphics.Color.Transparent,
+                    shadowElevation = if (active) 2.dp else 0.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelect(customer) },
+                ) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (customer) "Hàng khách" else "Hàng cửa hàng",
+                            color = if (active) SurfaceWhite else SecondaryInk,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

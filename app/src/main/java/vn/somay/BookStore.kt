@@ -150,32 +150,107 @@ class BookStore(context: Context) {
         photos.forEach { photo(it.filename).delete() }
     }
 
+    private fun Book.groupLineIds(lineId: Long): Set<Long> {
+        val line = linesById[lineId] ?: return setOf(lineId)
+        val isClient = receiptsById[line.receiptId]?.client ?: false
+        val key = line.key
+        return lines.filter { other ->
+            other.key == key && (receiptsById[other.receiptId]?.client ?: false) == isClient
+        }.mapTo(hashSetOf(), ReceiptLine::id)
+    }
+
+    private fun checkGroupDeliveries(entries: List<WorkEntry>, deliveries: List<Delivery>) {
+        require(deliveries.all { d ->
+            deliveries.filter { it.date <= d.date }.sumOf { it.qty.toLong() } <=
+                entries.filter { it.date <= d.date }.sumOf { it.quantity.toLong() }
+        }) { "Số may phải đủ cho các lần đã trả hàng." }
+    }
+
     suspend fun recordWork(row: WorkEntry) = db.withTransaction {
         val b = snapshot()
         val line = b.linesById[row.lineId] ?: throw IllegalArgumentException("Không tìm thấy dòng hàng.")
-        val receipt = b.receiptsById[line.receiptId] ?: throw IllegalArgumentException("Không tìm thấy phiếu nhận.")
+        val receipt = b.receiptsById[line.receiptId] ?: throw IllegalArgumentException("Không tìm thấy lần nhận hàng.")
         require(row.date >= receipt.date) { "Ngày may phải từ ngày nhận hàng (${fullDate(receipt.date)})." }
         val others = b.entriesByLine[row.lineId].orEmpty().filter { it.date != row.date }
         require(row.quantity >= 0) { "Số may không hợp lệ." }
         require(others.sumOf { it.quantity.toLong() } + row.quantity <= line.planned) { "Số may vượt số nhận (${number(line.planned)} món)." }
-        val deliveries = b.deliveries.filter { it.lineId == row.lineId }
-        require(deliveries.all { d -> (others + row).filter { it.date <= d.date }.sumOf { it.quantity.toLong() } >= deliveries.filter { it.date <= d.date }.sumOf { it.qty.toLong() } }) { "Số may phải đủ cho các phiếu đã trả." }
+        val groupIds = b.groupLineIds(row.lineId)
+        val groupEntries = b.entries.filter { it.lineId in groupIds && !(it.lineId == row.lineId && it.date == row.date) } +
+            if (row.quantity > 0) listOf(row) else emptyList()
+        val groupDeliveries = b.deliveries.filter { it.lineId in groupIds }
+        checkGroupDeliveries(groupEntries, groupDeliveries)
         if (row.quantity == 0) dao.deleteWork(row.lineId, row.date) else dao.upsertWork(listOf(row))
+    }
+
+    suspend fun recordWorkForGroup(lineIds: List<Long>, date: Long, totalQty: Int, note: String) = db.withTransaction {
+        val b = snapshot()
+        val lines = lineIds.mapNotNull { b.linesById[it] }
+            .filter { (b.receiptsById[it.receiptId]?.date ?: Long.MAX_VALUE) <= date }
+            .sortedWith(compareBy({ b.receiptsById.getValue(it.receiptId).date }, { it.id }))
+        require(lines.isNotEmpty()) { "Không tìm thấy mẫu hàng hợp lệ tính đến ngày này." }
+        require(totalQty >= 0) { "Số may không hợp lệ." }
+        val targetSet = lines.mapTo(hashSetOf(), ReceiptLine::id)
+        val groupIds = b.groupLineIds(lines.first().id)
+        val capacities = lines.map { line ->
+            val otherDone = b.entriesByLine[line.id].orEmpty().filter { it.date != date }.sumOf { it.quantity.toLong() }
+            line to (line.planned - otherDone).coerceAtLeast(0L)
+        }
+        val maxAssignable = capacities.sumOf { it.second }
+        val totalPlanned = lines.sumOf { it.planned.toLong() }
+        require(totalQty <= maxAssignable) { "Tổng số may vượt số nhận (${number(totalPlanned)} món)." }
+        var remaining = totalQty
+        val assigned = mutableListOf<WorkEntry>()
+        for ((line, cap) in capacities) {
+            val give = minOf(remaining.toLong(), cap).toInt()
+            remaining -= give
+            if (give > 0) assigned.add(WorkEntry(line.id, date, give, note))
+        }
+        val groupEntries = b.entries.filter { it.lineId in groupIds && !(it.lineId in targetSet && it.date == date) } + assigned
+        val groupDeliveries = b.deliveries.filter { it.lineId in groupIds }
+        checkGroupDeliveries(groupEntries, groupDeliveries)
+        for (line in lines) {
+            val entry = assigned.find { it.lineId == line.id }
+            if (entry == null) dao.deleteWork(line.id, date) else dao.upsertWork(listOf(entry))
+        }
     }
 
     suspend fun deliver(row: Delivery) = db.withTransaction {
         val b = snapshot()
         val line = b.linesById[row.lineId] ?: throw IllegalArgumentException("Không tìm thấy dòng hàng.")
-        val receipt = b.receiptsById[line.receiptId] ?: throw IllegalArgumentException("Không tìm thấy phiếu nhận.")
+        val receipt = b.receiptsById[line.receiptId] ?: throw IllegalArgumentException("Không tìm thấy lần nhận hàng.")
         if (row.id == 0L) {
             require(row.date >= receipt.date) { "Ngày trả phải từ ngày nhận hàng (${fullDate(receipt.date)})." }
             require(row.qty > 0) { "Số món trả phải lớn hơn 0." }
-            val all = b.deliveries.filter { it.lineId == row.lineId } + row
-            require(all.all { d -> all.filter { it.date <= d.date }.sumOf { it.qty.toLong() } <= b.entriesByLine[row.lineId].orEmpty().filter { it.date <= d.date }.sumOf { it.quantity.toLong() } }) { "Số trả vượt số đã may." }
+            val groupIds = b.groupLineIds(row.lineId)
+            val all = b.deliveries.filter { it.lineId in groupIds } + row
+            val groupEntries = b.entries.filter { it.lineId in groupIds }
+            require(all.all { d ->
+                all.filter { it.date <= d.date }.sumOf { it.qty.toLong() } <=
+                    groupEntries.filter { it.date <= d.date }.sumOf { it.quantity.toLong() }
+            }) { "Số trả vượt số đã may." }
         } else {
-            require(b.deliveries.any { it.id == row.id && it.copy(fee = row.fee) == row }) { "Phiếu trả vừa thay đổi. Mở lại để sửa." }
+            require(b.deliveries.any { it.id == row.id && it.copy(fee = row.fee) == row }) { "Lần trả vừa thay đổi. Mở lại để sửa." }
             require(row.fee == null || row.fee >= 0L) { "Tiền công lần trả không hợp lệ." }
         }
+        dao.delivery(row)
+    }
+
+    suspend fun deliverForGroup(lineIds: List<Long>, date: Long, qty: Int) = db.withTransaction {
+        val b = snapshot()
+        val lines = lineIds.mapNotNull { b.linesById[it] }
+            .filter { (b.receiptsById[it.receiptId]?.date ?: Long.MAX_VALUE) <= date }
+            .sortedWith(compareBy({ b.receiptsById.getValue(it.receiptId).date }, { it.id }))
+        require(lines.isNotEmpty()) { "Không tìm thấy mẫu hàng hợp lệ tại ngày này." }
+        require(qty > 0) { "Số món trả phải lớn hơn 0." }
+        val targetLine = lines.first()
+        val row = Delivery(lineId = targetLine.id, date = date, qty = qty)
+        val groupIds = b.groupLineIds(targetLine.id)
+        val all = b.deliveries.filter { it.lineId in groupIds } + row
+        val groupEntries = b.entries.filter { it.lineId in groupIds }
+        require(all.all { d ->
+            all.filter { it.date <= d.date }.sumOf { it.qty.toLong() } <=
+                groupEntries.filter { it.date <= d.date }.sumOf { it.quantity.toLong() }
+        }) { "Số trả vượt số đã may." }
         dao.delivery(row)
     }
 
@@ -191,6 +266,26 @@ class BookStore(context: Context) {
         dao.report(row.copy(person = existingName))
     }
 
+    suspend fun recordReportForGroup(lineIds: List<Long>, month: String, person: String, qty: Int) = db.withTransaction {
+        val b = snapshot()
+        val lines = lineIds.mapNotNull { b.linesById[it] }
+            .sortedWith(compareBy({ b.receiptsById.getValue(it.receiptId).date }, { it.id }))
+        val cleaned = cleanName(person)
+        require(lines.isNotEmpty()) { "Không tìm thấy mẫu hàng." }
+        require(cleaned.isNotBlank()) { "Nhập tên người báo." }
+        require(qty >= 0) { "Số lượng báo cáo không hợp lệ." }
+        val primaryId = lines.first().id
+        val groupIds = b.groupLineIds(primaryId)
+        val matching = b.reports.filter {
+            it.lineId in groupIds && it.month == month && cleanName(it.person).equals(cleaned, ignoreCase = true)
+        }
+        val existingName = matching.firstOrNull()?.person ?: cleaned
+        for (old in matching) {
+            if (old.lineId != primaryId || old.person != existingName) dao.removeReport(old)
+        }
+        dao.report(Report(primaryId, month, existingName, qty))
+    }
+
     suspend fun correctWork(old: WorkEntry, replacement: WorkEntry?) = db.withTransaction {
         val b = snapshot()
         require(old in b.entries) { "Ghi chép vừa thay đổi. Mở lại để sửa." }
@@ -200,14 +295,14 @@ class BookStore(context: Context) {
             require(replacement.lineId == old.lineId) { "Không thể đổi dòng hàng khi sửa." }
             require(replacement.quantity > 0) { "Số lượng phải lớn hơn 0." }
             require(replacement.date >= receipt.date) { "Ngày may phải từ ngày nhận hàng." }
-            require(replacement.date == old.date || b.entries.none { it.lineId == old.lineId && it.date == replacement.date }) { "Ngày này đã có ghi chép của cùng dòng hàng." }
+            require(replacement.date == old.date || b.entries.none { it.lineId == old.lineId && it.date == replacement.date }) { "Ngày này đã có ghi chép của cùng mẫu hàng." }
         }
         dao.deleteWork(old.lineId, old.date)
         recordWork(replacement ?: old.copy(quantity = 0))
     }
 
     suspend fun correctDelivery(old: Delivery, replacement: Delivery?) = db.withTransaction {
-        require(old in dao.deliveries()) { "Phiếu trả vừa thay đổi. Mở lại để sửa." }
+        require(old in dao.deliveries()) { "Lần trả vừa thay đổi. Mở lại để sửa." }
         dao.removeDelivery(old)
         if (replacement != null) {
             val b = snapshot()
@@ -217,24 +312,28 @@ class BookStore(context: Context) {
             require(replacement.date >= receipt.date) { "Ngày trả phải từ ngày nhận hàng." }
             require(replacement.qty > 0) { "Số món trả phải lớn hơn 0." }
             require(replacement.fee == null || replacement.fee >= 0L) { "Tiền công lần trả không hợp lệ." }
-            val all = b.deliveries.filter { it.lineId == old.lineId } + replacement
+            val groupIds = b.groupLineIds(old.lineId)
+            val all = b.deliveries.filter { it.lineId in groupIds } + replacement
+            val groupEntries = b.entries.filter { it.lineId in groupIds }
             require(all.all { d ->
                 all.filter { it.date <= d.date }.sumOf { it.qty.toLong() } <=
-                    b.entriesByLine[old.lineId].orEmpty().filter { it.date <= d.date }.sumOf { it.quantity.toLong() }
+                    groupEntries.filter { it.date <= d.date }.sumOf { it.quantity.toLong() }
             }) { "Số trả vượt số đã may tại ngày trả." }
             dao.delivery(replacement)
         }
     }
 
     suspend fun correctReport(old: Report, replacement: Report?) = db.withTransaction {
-        val reports = dao.reports()
+        val b = snapshot()
+        val reports = b.reports
         require(old in reports) { "Báo cáo vừa thay đổi. Mở lại để sửa." }
         if (replacement != null) {
             val cleaned = cleanName(replacement.person)
             require(cleaned.isNotBlank()) { "Nhập tên người báo." }
             require(replacement.qty >= 0) { "Số lượng báo cáo không hợp lệ." }
+            val groupIds = b.groupLineIds(old.lineId)
             require(reports.none {
-                it != old && it.lineId == old.lineId && it.month == replacement.month &&
+                it != old && it.lineId in groupIds && it.month == replacement.month &&
                     cleanName(it.person).equals(cleaned, ignoreCase = true)
             }) { "Người này đã có báo cáo trong tháng." }
         }

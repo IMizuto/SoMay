@@ -112,8 +112,8 @@ class BookTest {
         assertTrue(csv.contains("5/11/2026,\"Đầm ôm\",\"M\",2,120000"))
         assertTrue(csv.contains("8/11/2026,\"Đầm ôm\",\"M\",3,\"Chờ ghi tiền\""))
         assertTrue(csv.contains("Tổng đã trả,,,5,120000"))
-        assertTrue(csv.contains("\r\n\r\nPhiếu,Loại hàng,Size,Người báo,Số lượng\r\n"))
-        assertTrue(csv.contains("2,\"Đầm ôm\",\"M\",\"Hà\",5"))
+        assertTrue(csv.contains("\r\n\r\nLoại hàng,Size,Người báo,Số lượng\r\n"))
+        assertTrue(csv.contains("\"Đầm ôm\",\"M\",\"Hà\",5"))
     }
 
     @Test

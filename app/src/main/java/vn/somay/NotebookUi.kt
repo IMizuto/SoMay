@@ -216,16 +216,24 @@ fun PeriodBar(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().background(SurfaceWhite, MaterialTheme.shapes.small),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        color = SurfaceWhite,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Rule),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        IconButton(onClick = onPrevious, enabled = enabled, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
-        }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content() }
-        IconButton(onClick = onNext, enabled = enabled && nextEnabled, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = nextLabel)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onPrevious, enabled = enabled, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content() }
+            IconButton(onClick = onNext, enabled = enabled && nextEnabled, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = nextLabel)
+            }
         }
     }
 }

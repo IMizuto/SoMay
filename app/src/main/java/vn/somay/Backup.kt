@@ -164,14 +164,19 @@ private fun JSONObject.toBook(): Book {
         it.id > 0 && it.lineId in linesById && it.qty > 0 && (it.fee == null || it.fee >= 0L) &&
             it.date >= receiptDates.getValue(linesById.getValue(it.lineId).receiptId)
     }) { "Có phiếu trả hàng không hợp lệ trong bản sao." }
-    val entriesByLine = entries.groupBy(WorkEntry::lineId)
-    require(deliveries.groupBy(Delivery::lineId).all { (lineId, list) ->
-        val lineEntries = entriesByLine[lineId].orEmpty()
+    val receiptClients = receipts.associate { it.id to it.client }
+    fun groupKey(lineId: Long): Pair<Boolean, ItemKey> {
+        val line = linesById.getValue(lineId)
+        return receiptClients.getValue(line.receiptId) to line.key
+    }
+    val entriesByGroup = entries.groupBy { groupKey(it.lineId) }
+    require(deliveries.groupBy { groupKey(it.lineId) }.all { (group, list) ->
+        val groupEntries = entriesByGroup[group].orEmpty()
         list.all { d ->
             list.filter { it.date <= d.date }.sumOf { it.qty.toLong() } <=
-                lineEntries.filter { it.date <= d.date }.sumOf { it.quantity.toLong() }
+                groupEntries.filter { it.date <= d.date }.sumOf { it.quantity.toLong() }
         }
-    }) { "Có phiếu trả hàng vượt số đã may trong bản sao." }
+    }) { "Có lần trả hàng vượt số đã may trong bản sao." }
     val reports = if (getInt("version") == 1) emptyList() else rows("reports") {
         Report(getLong("line"), java.time.YearMonth.parse(getString("month")).toString(), cleanName(getString("person")), getInt("qty"))
     }

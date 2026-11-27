@@ -55,29 +55,39 @@ fun ReceiptsScreen(book: Book, day: Long, onNew: () -> Unit, onReceipt: (Long) -
     )
     Screen {
         Heading("Nhận hàng")
-        PrimaryAction("Thêm phiếu nhận", onNew)
+        PrimaryAction("Thêm hàng nhận", onNew)
         if (book.receipts.isEmpty()) {
-            Hint("Thêm phiếu với tên hàng, size, số cần làm và đơn giá.")
+            Hint("Ghi lại mẫu hàng, size, số cần làm và đơn giá khi nhận hàng.")
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Green,
+                    selectedLabelColor = SurfaceWhite,
+                    containerColor = SurfaceWhite,
+                    labelColor = SecondaryInk,
+                )
                 FilterChip(
                     selected = !showAll,
                     onClick = { showAll = false },
                     label = { Text("Ngày ${shortDate(day)} ($dayCount)") },
+                    colors = chipColors,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                 )
                 FilterChip(
                     selected = showAll,
                     onClick = { showAll = true },
-                    label = { Text("Tất cả phiếu (${book.receipts.size})") },
+                    label = { Text("Tất cả (${book.receipts.size})") },
+                    colors = chipColors,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                 )
             }
             if (showAll || sourceReceipts.size > 4) {
-                FormField("Tìm tên hàng, size hoặc số phiếu", search, { search = it })
+                FormField("Tìm tên mẫu hoặc size", search, { search = it })
             }
             if (visible.isEmpty()) {
                 Hint(
-                    if (!showAll && query.isEmpty()) "Chưa có phiếu nhận trong ngày ${fullDate(day)}."
-                    else "Không tìm thấy phiếu nhận.",
+                    if (!showAll && query.isEmpty()) "Chưa có hàng nhận trong ngày ${fullDate(day)}."
+                    else "Không tìm thấy hàng nhận.",
                 )
             }
             Column {
@@ -93,9 +103,13 @@ fun ReceiptsScreen(book: Book, day: Long, onNew: () -> Unit, onReceipt: (Long) -
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(lines.map { it.kind }.distinct().joinToString(", "), style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Hint("Nhận ${fullDate(receipt.date)} · Phiếu ${receipt.id}")
+                            Text(
+                                lines.joinToString(", ") { "${it.kind} (${sizeLabel(it.size)})" },
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Hint("Nhận ${fullDate(receipt.date)}")
                             Hint("${number(finished)}/${number(planned)} món đã may · Còn ${number(remaining)}")
                         }
                         if (lines.any { it.urgent && book.done(it.id) < it.planned }) UrgentMark()
@@ -114,15 +128,14 @@ fun ReceiptDetail(book: Book, id: Long, store: BookStore, onEdit: () -> Unit, on
     var deleting by rememberSaveable(id) { mutableStateOf(false) }
     val lines = book.linesByReceipt[id].orEmpty()
     Screen {
-        Heading(if (receipt == null) "Phiếu nhận" else "Phiếu nhận ${receipt.id}")
+        Heading(if (receipt == null) "Hàng nhận" else "Hàng nhận ${fullDate(receipt.date)}")
         if (receipt == null) {
-            Hint("Phiếu này không còn trong sổ.")
+            Hint("Lần nhận hàng này không còn trong sổ.")
         } else {
-            Hint("Ngày nhận ${fullDate(receipt.date)}")
             val format = java.text.SimpleDateFormat("HH:mm · dd/MM/yyyy", VIETNAMESE)
-            Hint(receipt.created?.let { "Ghi phiếu lúc "+format.format(java.util.Date(it)) } ?: "Phiếu cũ chưa có giờ ghi")
-            receipt.edited?.let { Hint("Sửa gần nhất lúc "+format.format(java.util.Date(it))) }
-            PrimaryAction("Sửa phiếu nhận", onEdit)
+            Hint(receipt.created?.let { "Ghi sổ lúc " + format.format(java.util.Date(it)) } ?: "Bản ghi cũ chưa có giờ ghi")
+            receipt.edited?.let { Hint("Sửa gần nhất lúc " + format.format(java.util.Date(it))) }
+            PrimaryAction("Sửa thông tin nhận hàng", onEdit)
             for (line in lines) {
                 PaperBox {
                     Row(verticalAlignment = Alignment.CenterVertically) {

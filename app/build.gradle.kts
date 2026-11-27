@@ -25,8 +25,8 @@ android {
         applicationId = "vn.somay"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.2.2"
+        versionCode = 7
+        versionName = "0.2.3"
         buildConfigField("String", "UPDATE_FEED_URL", "\"$updateFeedUrl\"")
     }
 
@@ -62,6 +62,11 @@ android {
 }
 
 kotlin { jvmToolchain(17) }
+
+tasks.withType<Test> {
+    maxHeapSize = "128m"
+    jvmArgs("-XX:+UseSerialGC")
+}
 
 ksp { arg("room.schemaLocation", file("schemas").path) }
 

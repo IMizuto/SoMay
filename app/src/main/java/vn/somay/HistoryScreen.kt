@@ -21,7 +21,7 @@ private fun Book.history(month: YearMonth): List<HistoryRow> {
     return buildList {
         receipts.filter { it.date in span }.forEach { r ->
             val lines = linesByReceipt[r.id].orEmpty()
-            add(HistoryRow("p${r.id}", "Nhận hàng", r.date, "Phiếu nhận ${r.id}",
+            add(HistoryRow("p${r.id}", "Nhận hàng", r.date, "Nhận hàng ${fullDate(r.date)}",
                 lines.joinToString { it.kind+" · "+sizeLabel(it.size)+" × "+it.planned }, r.id))
         }
         entries.filter { it.date in span }.forEach { w ->
@@ -64,9 +64,8 @@ fun HistoryScreen(
                 Hint(row.group + " · " + if (row.report != null) "Tháng " + month.monthValue + "/" + month.year else fullDate(row.day))
                 Subheading(row.title)
                 Text(row.detail)
-                if (row.group == "Nhận hàng") SecondaryAction("Mở phiếu nhận", { onReceipt(row.receipt) })
+                if (row.group == "Nhận hàng") SecondaryAction("Xem chi tiết", { onReceipt(row.receipt) })
                 else {
-                    Hint("Phiếu nhận " + row.receipt)
                     Row {
                         TextButton(onClick = { onEdit(row.key) }) { Text("Sửa") }
                         TextButton(onClick = { deleting = row.key }) { Text("Xóa", color = UrgentInk) }
@@ -152,7 +151,6 @@ fun HistoryEditScreen(
     }) {
         Heading("Sửa " + row.group.lowercase(VIETNAMESE))
         Subheading(row.title)
-        Hint("Phiếu nhận " + row.receipt)
         if (report == null) {
             DateButton(date, { date = it; problem = "" }, "Ngày", !model.busy)
         } else {
