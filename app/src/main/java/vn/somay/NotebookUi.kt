@@ -2,9 +2,11 @@ package vn.somay
 
 import android.app.DatePickerDialog
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,21 +57,28 @@ private val colors = lightColorScheme(
     error = Color(0xFF9C3026),
 )
 
+private val shapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+)
+
 private val type = Typography(
-    headlineLarge = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 44.sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 29.sp, lineHeight = 36.sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 25.sp, lineHeight = 32.sp),
-    titleMedium = TextStyle(fontSize = 19.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 17.sp, lineHeight = 25.sp),
-    bodyMedium = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
-    bodySmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 23.sp, lineHeight = 29.sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 25.sp),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),
+    bodySmall = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
+    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold),
+    labelMedium = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
 )
 
 @Composable
 fun SoMayTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = type) {
+    MaterialTheme(colorScheme = colors, shapes = shapes, typography = type) {
         Surface(modifier = Modifier.fillMaxSize(), color = Paper, content = content)
     }
 }
@@ -83,14 +92,14 @@ fun Screen(
         Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
             if (footer != null) {
                 HorizontalDivider(color = Rule)
                 Column(
-                    Modifier.fillMaxWidth().background(Paper).padding(horizontal = 20.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().background(Paper).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     content = footer,
                 )
@@ -110,7 +119,7 @@ fun PrimaryAction(label: String, onClick: () -> Unit, enabled: Boolean = true) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = MaterialTheme.shapes.small,
     ) { Text(label) }
 }
@@ -120,20 +129,24 @@ fun SecondaryAction(label: String, onClick: () -> Unit, enabled: Boolean = true)
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
         shape = MaterialTheme.shapes.small,
     ) { Text(label) }
 }
 
 @Composable
-fun PaperBox(content: @Composable ColumnScope.() -> Unit) {
+fun PaperBox(
+    containerColor: Color = SurfaceWhite,
+    borderColor: Color = Rule,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = SurfaceWhite,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Rule),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
@@ -207,7 +220,7 @@ fun MoneyField(
                 enabled = canMultiply,
                 shape = MaterialTheme.shapes.small,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                modifier = Modifier.padding(top = 6.dp).height(54.dp),
+                modifier = Modifier.padding(top = 6.dp).height(48.dp),
             ) {
                 Text("×1.000", fontWeight = FontWeight.SemiBold)
             }
@@ -270,22 +283,22 @@ fun PeriodBar(
     content: @Composable () -> Unit,
 ) {
     Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = SurfaceWhite,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Rule),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        border = BorderStroke(1.dp, Rule),
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onPrevious, enabled = enabled, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
+            IconButton(onClick = onPrevious, enabled = enabled, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel, modifier = Modifier.size(18.dp))
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content() }
-            IconButton(onClick = onNext, enabled = enabled && nextEnabled, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = nextLabel)
+            IconButton(onClick = onNext, enabled = enabled && nextEnabled, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = nextLabel, modifier = Modifier.size(18.dp))
             }
         }
     }

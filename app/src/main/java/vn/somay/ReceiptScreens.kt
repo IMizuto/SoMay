@@ -54,7 +54,6 @@ fun ReceiptsScreen(book: Book, day: Long, onNew: () -> Unit, onReceipt: (Long) -
         }.thenByDescending(Receipt::date).thenByDescending(Receipt::id),
     )
     Screen {
-        Heading("Nhận hàng")
         PrimaryAction("Thêm hàng nhận", onNew)
         if (book.receipts.isEmpty()) {
             Hint("Ghi lại mẫu hàng, size, số cần làm và đơn giá khi nhận hàng.")
@@ -90,33 +89,36 @@ fun ReceiptsScreen(book: Book, day: Long, onNew: () -> Unit, onReceipt: (Long) -
                     else "Không tìm thấy hàng nhận.",
                 )
             }
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (receipt in visible) {
                     val lines = book.linesByReceipt[receipt.id].orEmpty()
                     val finished = lines.sumOf { book.done(it.id) }
                     val planned = lines.sumOf { it.planned.toLong() }
                     val remaining = lines.sumOf { (it.planned - book.done(it.id)).coerceAtLeast(0) }
-                    HorizontalDivider(color = Rule)
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onReceipt(receipt.id) }.heightIn(min = 76.dp)
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { onReceipt(receipt.id) },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        color = SurfaceWhite,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Rule),
                     ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                lines.joinToString(", ") { "${it.kind} (${sizeLabel(it.size)})" },
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Hint("Nhận ${fullDate(receipt.date)}")
-                            Hint("${number(finished)}/${number(planned)} món đã may · Còn ${number(remaining)}")
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    lines.joinToString(", ") { "${it.kind} (${sizeLabel(it.size)})" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Hint("Nhận ${fullDate(receipt.date)} · ${number(finished)}/${number(planned)} đã may · Còn ${number(remaining)}")
+                            }
+                            if (lines.any { it.urgent && book.done(it.id) < it.planned }) UrgentMark()
+                            Text("›", color = Green, modifier = Modifier.padding(start = 8.dp))
                         }
-                        if (lines.any { it.urgent && book.done(it.id) < it.planned }) UrgentMark()
-                        Text("›", color = Green, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
-                if (visible.isNotEmpty()) HorizontalDivider(color = Rule)
             }
         }
     }

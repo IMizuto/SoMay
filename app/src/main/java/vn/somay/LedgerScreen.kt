@@ -92,19 +92,6 @@ fun Book.ledgerCsv(month: YearMonth, client: Boolean): String {
 }
 
 @Composable
-internal fun Picker(label: String, choices: List<Pair<String, String>>, value: String, change: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        SecondaryAction(choices.firstOrNull { it.first == value }?.second ?: label, { open = true }, choices.isNotEmpty())
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            choices.forEach { (key, title) ->
-                DropdownMenuItem(text = { Text(title) }, onClick = { open = false; change(key) })
-            }
-        }
-    }
-}
-
-@Composable
 fun LedgerScreen(
     book: Book,
     section: String,
@@ -116,7 +103,7 @@ fun LedgerScreen(
     onMonth: (YearMonth) -> Unit = {},
     onExport: () -> Unit,
 ) {
-    val monthly = section == "Tổng tháng"
+    val monthly = section == "Tổng kết"
     val start = month.atDay(1).toEpochDay()
     val end = if (monthly) month.atEndOfMonth().toEpochDay() else day
     val lots = book.lines.filter { book.receiptsById.getValue(it.receiptId).date <= end }
@@ -133,10 +120,9 @@ fun LedgerScreen(
     var expandedGroupId by rememberSaveable { mutableStateOf("") }
 
     Screen {
-        Heading(section)
         if (monthly) {
             MonthOverviewBlock(book, month, start, end, client, onMonth)
-        } else {
+        } else if (section == "Ghi may") {
             val cutoff = YearMonth.from(LocalDate.ofEpochDay(day))
                 .let { if (day == it.atEndOfMonth().toEpochDay()) it else it.minusMonths(1) }.toString()
             val left = groups.sumOf { g ->
@@ -145,7 +131,33 @@ fun LedgerScreen(
                 val reportedByCutoff = book.reports.filter { it.lineId in idSet && it.month <= cutoff }.sumOf { it.qty.toLong() }
                 (g.planned - doneByDay - reportedByCutoff).coerceAtLeast(0L)
             }
-            Text("Còn " + number(left) + " món chưa ghi nhận đã may", color = UrgentInk, style = MaterialTheme.typography.titleMedium)
+            PaperBox(containerColor = if (left > 0L) SurfaceWhite else SoftGreen) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (left > 0L) "Còn ${number(left)} món chưa ghi nhận" else "✓ Đã ghi xong toàn bộ hàng nhận",
+                        color = if (left > 0L) UrgentInk else Green,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Hint("${groups.size} mẫu")
+                }
+            }
+        } else {
+            val totalReady = groups.sumOf { g ->
+                val idSet = g.lineIds.toSet()
+                val made = book.entries.filter { it.lineId in idSet && it.date <= day }.sumOf { it.quantity.toLong() }
+                val sent = book.deliveries.filter { it.lineId in idSet && it.date <= day }.sumOf { it.qty.toLong() }
+                (made - sent).coerceAtLeast(0L)
+            }
+            PaperBox(containerColor = if (totalReady > 0L) SurfaceWhite else SoftGreen) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (totalReady > 0L) "Chờ trả ngày ${shortDate(day)}: ${number(totalReady)} món" else "Không còn hàng chờ trả",
+                        color = if (totalReady > 0L) UrgentInk else Green,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Hint("${groups.size} mẫu")
+                }
+            }
         }
 
         if (lots.isEmpty()) {
@@ -285,11 +297,11 @@ private fun MonthOverviewBlock(
     val rows = book.month(month)
     val returns = book.deliveries.filter { it.date in start..end }
     val summary = remember(book, month, client) { book.monthSummary(month, client) }
-    PaperBox {
+    PaperBox(containerColor = SoftGreen, borderColor = SoftGreen) {
         Subheading("Mẹ đã may " + number(summary.totalQuantity) + " món")
         Text(
             "Tổng tiền công: " + money(summary.totalAmount),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineMedium,
             color = Green,
         )
         if (client) {
@@ -737,7 +749,7 @@ private fun MonthGroupCard(
                     when {
                         diff < 0 -> "Báo thừa ${number(-diff)} món"
                         diff == 0L -> "Đã khớp số lượng"
-                        current.isEmpty() -> "Còn ${number(diff)} món cần đối soát"
+                        current.isEmpty() -> "Còn ${number(diff)} món chưa tổng kết"
                         else -> "Báo thiếu ${number(diff)} món"
                     },
                 )

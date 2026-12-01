@@ -237,7 +237,7 @@ private enum class Section(val label: String, val icon: ImageVector) {
     Receipts("Nhận hàng", Icons.Default.AddCircle),
     Day("Ghi may", Icons.Default.Edit),
     Return("Trả hàng", Icons.AutoMirrored.Filled.Send),
-    Month("Tổng tháng", Icons.Default.DateRange),
+    Month("Tổng kết", Icons.Default.DateRange),
 }
 
 @Composable
@@ -296,50 +296,65 @@ private fun SoMay(model: BookViewModel = viewModel()) {
         topBar = {
             Surface(color = Paper) {
                 Row(
-                    Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp),
+                    Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (page != "main" && page != "receipt-edit") {
-                        IconButton(onClick = { if (!model.busy) back() }) {
+                        IconButton(onClick = { if (!model.busy) back() }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
                         }
+                        Spacer(Modifier.width(4.dp))
                     }
                     if (page == "main") {
                         Image(
                             painterResource(R.drawable.somay_mark),
                             contentDescription = null,
-                            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)),
+                            modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                     }
                     Text(
-                        if (page == "history") "Lịch sử" else "Sổ May",
+                        when (page) {
+                            "history" -> "Lịch sử"
+                            "backup" -> "Sao lưu & Cập nhật"
+                            else -> "Sổ May"
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
                     if (page == "main") {
-                        TextButton(onClick = { if (!model.busy) page = "backup" }) {
+                        val hasUpdate = model.availableUpdate != null
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (hasUpdate) UrgentInk else SoftGreen,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { if (!model.busy) page = "backup" },
+                        ) {
                             Text(
-                                if (model.availableUpdate != null) "Có bản mới" else "Sao lưu",
-                                color = if (model.availableUpdate != null) UrgentInk else Green,
+                                if (hasUpdate) "Có bản mới" else "Sao lưu",
+                                color = if (hasUpdate) SurfaceWhite else Green,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
                         }
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = SurfaceWhite,
                             border = BorderStroke(1.dp, Rule),
-                            shadowElevation = 2.dp,
+                            shadowElevation = 1.dp,
                         ) {
                             IconButton(
                                 onClick = { if (!model.busy) page = "history" },
-                                modifier = Modifier.size(38.dp),
+                                modifier = Modifier.size(34.dp),
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.List,
                                     contentDescription = "Lịch sử",
                                     tint = Green,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
@@ -350,24 +365,24 @@ private fun SoMay(model: BookViewModel = viewModel()) {
         bottomBar = {
             if (page == "main") {
                 Surface(
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
                     color = SurfaceWhite,
                     border = BorderStroke(1.dp, Rule),
-                    shadowElevation = 10.dp,
+                    shadowElevation = 8.dp,
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         for (tab in Section.entries) {
                             val selected = section == tab
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (selected) Green else androidx.compose.ui.graphics.Color.Transparent,
-                                shadowElevation = if (selected) 3.dp else 0.dp,
+                                shadowElevation = if (selected) 2.dp else 0.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         if (!model.busy) {
                                             if (tab == Section.Month && section != Section.Month) {
@@ -378,15 +393,15 @@ private fun SoMay(model: BookViewModel = viewModel()) {
                                     },
                             ) {
                                 Column(
-                                    Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                    Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Icon(
                                         tab.icon,
                                         contentDescription = null,
                                         tint = if (selected) SurfaceWhite else SecondaryInk,
-                                        modifier = Modifier.size(21.dp),
+                                        modifier = Modifier.size(19.dp),
                                     )
                                     Text(
                                         tab.label,
@@ -423,12 +438,20 @@ private fun SoMay(model: BookViewModel = viewModel()) {
                         if (section == Section.Month) {
                             PeriodBar("Tháng trước", "Tháng sau", { monthValue = month.minusMonths(1).toString() }, { monthValue = month.plusMonths(1).toString() }, month < YearMonth.now()) {
                                 TextButton(onClick = { pickDate(context, month.atDay(1).toEpochDay()) { monthValue = YearMonth.from(LocalDate.ofEpochDay(it)).toString() } }) {
-                                    Text("Tháng " + month.monthValue + "/" + month.year)
+                                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Tháng ${month.monthValue}/${month.year}", fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         } else {
-                            PeriodBar("Ngày trước", "Ngày sau", { day-- }, { day++ }, day < LocalDate.now().toEpochDay()) {
-                                DateButton(day, { day = it }, "Ngày")
+                            val today = LocalDate.now().toEpochDay()
+                            PeriodBar("Ngày trước", "Ngày sau", { day-- }, { day++ }, day < today) {
+                                TextButton(onClick = { pickDate(context, day) { day = it } }) {
+                                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    val prefix = if (day == today) "Hôm nay · " else ""
+                                    Text("$prefix${fullDate(day)}", fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                         SourceSwitcher(client = client, onSelect = { client = it })
@@ -543,29 +566,29 @@ private fun SoMay(model: BookViewModel = viewModel()) {
 @Composable
 private fun SourceSwitcher(client: Boolean, onSelect: (Boolean) -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = SurfaceWhite,
         border = BorderStroke(1.dp, Rule),
-        shadowElevation = 3.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             listOf(false, true).forEach { customer ->
                 val active = client == customer
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = if (active) Green else androidx.compose.ui.graphics.Color.Transparent,
-                    shadowElevation = if (active) 2.dp else 0.dp,
+                    shadowElevation = if (active) 1.dp else 0.dp,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable { onSelect(customer) },
                 ) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
                         Text(
                             if (customer) "Hàng khách" else "Hàng cửa hàng",
                             color = if (active) SurfaceWhite else SecondaryInk,
