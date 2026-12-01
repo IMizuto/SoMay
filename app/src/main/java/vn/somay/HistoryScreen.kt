@@ -159,7 +159,7 @@ fun HistoryEditScreen(
         }
         FormField("Số lượng", qty, { qty = it; problem = "" }, numeric = true, enabled = !model.busy)
         if (work != null) FormField("Ghi chú", note, { note = it; problem = "" }, enabled = !model.busy)
-        if (delivery != null && client) FormField("Tiền công lần trả (₫)", fee, { fee = it; problem = "" }, numeric = true, enabled = !model.busy)
+        if (delivery != null && client) MoneyField("Tiền công lần trả (₫)", fee, { fee = it; problem = "" }, enabled = !model.busy)
     }
 }
 

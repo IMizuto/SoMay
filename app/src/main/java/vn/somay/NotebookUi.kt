@@ -179,6 +179,59 @@ fun FormField(
 }
 
 @Composable
+fun MoneyField(
+    label: String,
+    value: String,
+    onValue: (String) -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    enabled: Boolean = true,
+) {
+    val parsed = value.toLongOrNull()
+    val canMultiply = enabled && parsed != null && parsed in 1L..(Long.MAX_VALUE / 1000L)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FormField(
+                label = label,
+                value = value,
+                onValue = onValue,
+                modifier = Modifier.weight(1f),
+                numeric = true,
+                enabled = enabled,
+            )
+            OutlinedButton(
+                onClick = { if (parsed != null) onValue((parsed * 1000L).toString()) },
+                enabled = canMultiply,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier.padding(top = 6.dp).height(54.dp),
+            ) {
+                Text("×1.000", fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (value.isNotBlank()) {
+            when {
+                parsed == null -> Text(
+                    "Số tiền quá lớn",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                parsed > 0L -> Text(
+                    "= ${money(parsed)}",
+                    color = Green,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                else -> Text("= ${money(0)}", color = SecondaryInk, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
 fun DateButton(day: Long, onDay: (Long) -> Unit, title: String, enabled: Boolean = true) {
     val context = LocalContext.current
     OutlinedButton(

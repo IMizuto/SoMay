@@ -124,8 +124,7 @@ class BookStore(context: Context) {
             }
             for (line in removed) dao.deleteLine(line.id)
             for (line in lines) {
-                val normalizedLine = if (actualClient) line.copy(receiptId = receiptId, price = 0L) else line.copy(receiptId = receiptId)
-                dao.upsertLine(normalizedLine)
+                dao.upsertLine(line.copy(receiptId = receiptId))
             }
             dao.clearReceiptPhotos(receiptId)
             dao.insertPhotos(photos.map { ReceiptPhoto(it, receiptId) })

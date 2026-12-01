@@ -80,7 +80,60 @@ data class Book(
             MonthLine(key, ordered.first().line.kind, ordered.first().line.size, ordered)
         }.sortedWith(compareBy(java.text.Collator.getInstance(VIETNAMESE), MonthLine::kind).thenBy { it.size })
     }
+
+    fun monthSummary(month: YearMonth, client: Boolean): MonthSummary {
+        val rows = month(month)
+        val first = month.atDay(1).toEpochDay()
+        val last = month.atEndOfMonth().toEpochDay()
+        val returns = deliveries.filter { it.date in first..last }
+        val totalQty = rows.sumOf { it.quantity }
+        if (!client) {
+            val unpriced = rows.sumOf { row ->
+                row.work.filter { it.line.price <= 0L }.sumOf { it.entry.quantity.toLong() }
+            }
+            return MonthSummary(
+                totalQuantity = totalQty,
+                totalAmount = rows.sumOf { it.amount },
+                deliveredFee = BigInteger.ZERO,
+                estimatedFee = BigInteger.ZERO,
+                pendingFeeCount = 0,
+                unpricedQuantity = unpriced,
+            )
+        }
+        val feeByKey = returns.groupBy { linesById.getValue(it.lineId).key }
+            .mapValues { (_, list) -> list.sumOf { (it.fee ?: 0L).toBigInteger() } }
+        val deliveredFee = returns.sumOf { (it.fee ?: 0L).toBigInteger() }
+        var estimatedFee = BigInteger.ZERO
+        var unpriced = 0L
+        for (row in rows) {
+            val slipFee = feeByKey[row.key] ?: BigInteger.ZERO
+            if (slipFee == BigInteger.ZERO) {
+                if (row.amount > BigInteger.ZERO) {
+                    estimatedFee += row.amount
+                } else {
+                    unpriced += row.quantity
+                }
+            }
+        }
+        return MonthSummary(
+            totalQuantity = totalQty,
+            totalAmount = deliveredFee + estimatedFee,
+            deliveredFee = deliveredFee,
+            estimatedFee = estimatedFee,
+            pendingFeeCount = returns.count { it.fee == null },
+            unpricedQuantity = unpriced,
+        )
+    }
 }
+
+data class MonthSummary(
+    val totalQuantity: Long,
+    val totalAmount: BigInteger,
+    val deliveredFee: BigInteger,
+    val estimatedFee: BigInteger,
+    val pendingFeeCount: Int,
+    val unpricedQuantity: Long,
+)
 
 data class ItemKey(val kind: String, val size: String)
 val ReceiptLine.key: ItemKey get() = ItemKey(kind.normalized(), size.normalized())

@@ -142,7 +142,12 @@ fun ReceiptDetail(book: Book, id: Long, store: BookStore, onEdit: () -> Unit, on
                         Text(line.kind, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         if (line.urgent) UrgentMark()
                     }
-                    Hint(if(receipt.client) sizeLabel(line.size)+" · Ghi tiền khi trả" else "${sizeLabel(line.size)} · ${money(line.price)}/món")
+                    val priceText = when {
+                        line.price > 0L -> "${money(line.price)}/món"
+                        receipt.client -> "Ghi tiền khi trả"
+                        else -> money(0)
+                    }
+                    Hint("${sizeLabel(line.size)} · $priceText")
                     val done = book.done(line.id)
                     Text("Đã may ${number(done)}/${number(line.planned)} món")
                     val remaining = line.planned - done
@@ -194,7 +199,16 @@ fun ReceiptEditor(
 ) {
     val originalDate = book.receiptsById[id]?.date ?: initialDay
     val originalLines = book.linesByReceipt[id].orEmpty().map {
-        LineDraft(it.id, it.kind, it.size, it.planned.toString(), it.price.toString(), it.note, it.urgent,it.categoryName.orEmpty())
+        LineDraft(
+            it.id,
+            it.kind,
+            it.size,
+            it.planned.toString(),
+            if (client && it.price == 0L) "" else it.price.toString(),
+            it.note,
+            it.urgent,
+            it.categoryName.orEmpty(),
+        )
     }.ifEmpty { listOf(LineDraft(-1)) }
     val originalPhotos = book.photosByReceipt[id].orEmpty().map(ReceiptPhoto::filename)
     var date by rememberSaveable { mutableLongStateOf(originalDate) }
@@ -236,10 +250,13 @@ fun ReceiptEditor(
         val invalid = drafts.indexOfFirst { line ->
             val plannedValue = line.planned.toIntOrNull()
             val priceValue = line.price.toLongOrNull()
-            line.kind.isBlank() || plannedValue == null || plannedValue <= 0 || (!client && (priceValue == null || priceValue < 0L))
+            val priceBad = if (client) (line.price.isNotBlank() && (priceValue == null || priceValue < 0L))
+            else (priceValue == null || priceValue < 0L)
+            line.kind.isBlank() || plannedValue == null || plannedValue <= 0 || priceBad
         }
         if (invalid >= 0) {
-            problem = "Dòng ${invalid + 1} cần tên hàng, số cần làm lớn hơn 0 và đơn giá hợp lệ."
+            problem = if (client) "Dòng ${invalid + 1} cần tên hàng, số cần làm lớn hơn 0 và đơn giá hợp lệ."
+            else "Dòng ${invalid + 1} cần tên hàng, số cần làm lớn hơn 0 và đơn giá hợp lệ."
             return
         }
         val belowDone = drafts.withIndex().firstOrNull { (_, line) ->
@@ -268,8 +285,9 @@ fun ReceiptEditor(
         changingPrice = false
         focus.clearFocus()
         onSave(date, drafts.map {
+            val resolvedPrice = if (it.price.isBlank()) 0L else it.price.toLong()
             ReceiptLine(it.id.coerceAtLeast(0), id, it.kind.trim(), it.size.trim(),
-                it.planned.toInt(), if (client) 0L else it.price.toLong(), it.note.trim(), it.urgent, it.category.trim().ifEmpty { null })
+                it.planned.toInt(), resolvedPrice, it.note.trim(), it.urgent, it.category.trim().ifEmpty { null })
         }, images.toList())
     }
 
@@ -360,16 +378,13 @@ fun ReceiptEditor(
                         TextButton(onClick = { choosingName = draft.id }, enabled = !busy) { Text("Chọn tên đã dùng") }
                     }
                     FormField("Size", draft.size, { update(draft.copy(size = it)) }, enabled = !busy)
-                    val stacked = LocalDensity.current.fontScale > 1.2f
-                    if (stacked) {
-                        FormField("Số cần làm", draft.planned, { update(draft.copy(planned = it)) }, numeric = true, enabled = !busy)
-                        if (!client) FormField("Đơn giá (₫)", draft.price, { update(draft.copy(price = it)) }, numeric = true, enabled = !busy)
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FormField("Số cần làm", draft.planned, { update(draft.copy(planned = it)) }, Modifier.weight(1f), numeric = true, enabled = !busy)
-                            if (!client) FormField("Đơn giá (₫)", draft.price, { update(draft.copy(price = it)) }, Modifier.weight(1f), numeric = true, enabled = !busy)
-                        }
-                    }
+                    FormField("Số cần làm", draft.planned, { update(draft.copy(planned = it)) }, numeric = true, enabled = !busy)
+                    MoneyField(
+                        label = if (client) "Đơn giá (₫, không bắt buộc)" else "Đơn giá (₫)",
+                        value = draft.price,
+                        onValue = { update(draft.copy(price = it)) },
+                        enabled = !busy,
+                    )
                     FormField("Ghi chú", draft.note, { update(draft.copy(note = it)) }, multiline = true, enabled = !busy)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)

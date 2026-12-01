@@ -126,4 +126,30 @@ class BookTest {
         assertEquals("Đầm", inferCategory("Đầm xoè tay lỡ"))
         assertFalse(inferCategory("Khăn choàng").isBlank())
     }
+
+    @Test
+    fun monthSummaryCombinesDeliveredFeesAndEstimatedPricesWithoutDoubleCounting() {
+        val clientBook = Book(
+            receipts = listOf(Receipt(1, fifth, client = true)),
+            lines = listOf(
+                ReceiptLine(10, 1, "Đầm", "M", 5, 50_000, "", false),
+                ReceiptLine(20, 1, "Áo kiểu", "S", 4, 40_000, "", false),
+                ReceiptLine(30, 1, "Chân váy", "L", 3, 0, "", false),
+            ),
+            entries = listOf(
+                WorkEntry(10, fifth, 2, ""),
+                WorkEntry(20, fifth, 3, ""),
+                WorkEntry(30, eighth, 2, ""),
+            ),
+            deliveries = listOf(
+                Delivery(1, 10, eighth, 2, fee = 110_000),
+            ),
+        )
+        val summary = clientBook.monthSummary(november, client = true)
+        assertEquals(7L, summary.totalQuantity)
+        assertEquals("110000", summary.deliveredFee.toString())
+        assertEquals("120000", summary.estimatedFee.toString())
+        assertEquals("230000", summary.totalAmount.toString())
+        assertEquals(2L, summary.unpricedQuantity)
+    }
 }

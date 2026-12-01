@@ -368,7 +368,14 @@ private fun SoMay(model: BookViewModel = viewModel()) {
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .clickable { if (!model.busy) section = tab },
+                                    .clickable {
+                                        if (!model.busy) {
+                                            if (tab == Section.Month && section != Section.Month) {
+                                                monthValue = YearMonth.from(LocalDate.ofEpochDay(day)).toString()
+                                            }
+                                            section = tab
+                                        }
+                                    },
                             ) {
                                 Column(
                                     Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
@@ -430,11 +437,21 @@ private fun SoMay(model: BookViewModel = viewModel()) {
                             if (section == Section.Receipts) {
                                 ReceiptsScreen(scoped, day = day, onNew = { receiptId = 0; page = "receipt-edit" }, onReceipt = ::showReceipt)
                             } else {
-                                LedgerScreen(scoped, section.label, client, day, month, model, ::showReceipt, onExport = {
-                                    csvMonth = monthValue
-                                    csvClient = client
-                                    saveCsv.launch("so-may-" + (if (client) "khach" else "cua-hang") + "-" + month + ".csv")
-                                })
+                                LedgerScreen(
+                                    book = scoped,
+                                    section = section.label,
+                                    client = client,
+                                    day = day,
+                                    month = month,
+                                    model = model,
+                                    onReceipt = ::showReceipt,
+                                    onMonth = { monthValue = it.toString() },
+                                    onExport = {
+                                        csvMonth = monthValue
+                                        csvClient = client
+                                        saveCsv.launch("so-may-" + (if (client) "khach" else "cua-hang") + "-" + month + ".csv")
+                                    },
+                                )
                             }
                         }
                     }
